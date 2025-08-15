@@ -1,0 +1,5 @@
+#+title: Lisp-hm
+
+* Lisp Hindley-Milner type systems
+
+Following https://www.andrevdm.com/posts/2025-05-29-simple-hm-in-practice.html
