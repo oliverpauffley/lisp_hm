@@ -25,16 +25,40 @@ library
                       Printer.PrintError,
                       Printer.PrintEval,
                       Printer.PrintType,
-                      Printer.PrintTypedVal
+                      Printer.PrintTypedVal,
+                      TypeChecker,
+                      Resolver,
+                      Eval.Eval,
 
     -- other-modules:
     -- other-extensions:
     build-depends:    base ^>=4.19.2.0,
-                      verset,
-                      megaparsec,
-                      text,
+                      verset >= 0.0.1.11,
+                      ansi-terminal,
+                      bytestring,
+                      containers,
+                      colour,
+                      dlist,
+                      directory,
+                      filepath,
+                      haskeline,
+                      megaparsec >= 9.6,
+                      mtl,
+                      ordered-containers,
+                      parser-combinators >= 1.3.0,
                       prettyprinter,
-                      prettyprinter-ansi-terminal
+                      prettyprinter-ansi-terminal,
+                      pretty-simple,
+                      raw-strings-qq,
+                      safe-exceptions,
+                      stm,
+                      text,
+                      time,
+                      transformers,
+                      unliftio,
+                      unliftio-core,
+                      vector
+
     hs-source-dirs:   src
     default-language: Haskell2010
     mixins: base hiding (Prelude)
