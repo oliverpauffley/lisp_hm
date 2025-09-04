@@ -21,7 +21,7 @@ data PolyType
     | PtForall ![Text] !LispType
     deriving (Show, Eq)
 
-data LetStyle = LetParallel
+data LetStyle = LetParallel | LetSequential
     deriving (Show, Eq)
 
 noPos :: Pos

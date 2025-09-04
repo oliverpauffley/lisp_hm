@@ -49,6 +49,7 @@ resolveImpl isTopLevel lv =
             case allVs of
                 (h : vs) ->
                     case h of
+                        P.PlAtom _ "let*" -> resolveLet p L.LetSequential vs
                         P.PlAtom _ "let" -> resolveLet p L.LetParallel vs
                         P.PlAtom _ "lambda" -> resolveLambda p vs
                         P.PlAtom _ "λ" -> resolveLambda p vs

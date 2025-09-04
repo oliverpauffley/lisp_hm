@@ -176,29 +176,37 @@ typeCheckVal' env1 rv = do
     -- (let (n1 v1) (n2 v2) body...)
     typeCheckLet :: Pos -> L.LetStyle -> [((Pos, Text), (Pos, R.ResolvedLispVal))] -> [R.ResolvedLispVal] -> StateT TcState (Except TypeError) (TypeEnv, TypedLispVal)
     typeCheckLet pos style bindings1 body1 = do
-        (bindings2', env2') <-
-            case style of
-                -- Parallel let bindings:
-                --  * All bindings are evaluated in the same outer environment.
-                --  * No binding can refer to any other binding in the same let.
-                --  * Only the body sees all the new bindings.
-                --
-                -- Sequential let bindings, where a binding may refer to a previous binding,
-                -- are not supported, but should be easy to add.
-                L.LetParallel -> do
-                    -- Type check each binding in the let form.
-                    ls <- traverse typeCheckLetBinding bindings1
-                    let bindings2 = ls <&> \(_, p, name, val) -> (p, name, val)
-                        -- Generalise the types of the bindings to allow polymorphism.
-                        bindings3 = bindings2 <&> \(_, name, val) -> (name, generalise env1 $ getValType val)
-                        -- Create a new environment layer for the let body, containing the new bindings as local variables.
-                        env2 =
-                            TypeEnv
-                                { teParent = Just env1
-                                , teTypes = Map.fromList bindings3
-                                }
+        (bindings2', env2') <- case style of
+            -- Parallel let bindings:
+            --  * All bindings are evaluated in the same outer environment.
+            --  * No binding can refer to any other binding in the same let.
+            --  * Only the body sees all the new bindings.
+            L.LetParallel -> do
+                -- Type check each binding in the let form.
+                ls <- traverse typeCheckLetBinding bindings1
+                let bindings2 = ls <&> \(_, p, name, val) -> (p, name, val)
+                    -- Generalise the types of the bindings to allow polymorphism.
+                    bindings3 = bindings2 <&> \(_, name, val) -> (name, generalise env1 $ getValType val)
+                    -- Create a new environment layer for the let body, containing the new bindings as local variables.
+                    env2 =
+                        TypeEnv
+                            { teParent = Just env1
+                            , teTypes = Map.fromList bindings3
+                            }
 
-                    pure (bindings2, env2)
+                pure (bindings2, env2)
+
+            -- type check each binding and feed the environment from each binding to the next.
+            L.LetSequential -> do
+                ls <-
+                    foldM
+                        typeCheckSequentialLet
+                        []
+                        bindings1
+                let bindings2 = ls <&> \(_, p, name, val) -> (p, name, val)
+                    bindings3 = bindings2 <&> \(_, name, val) -> (name, generalise env1 $ getValType val)
+                    env2 = TypeEnv{teParent = Just env1, teTypes = Map.fromList bindings3}
+                pure (bindings2, env2)
 
         -- Type check the let body in the new environment to get its final type.
         (_, body2') <- foldTypeCheckVals env2' body1
@@ -206,6 +214,14 @@ typeCheckVal' env1 rv = do
 
         -- return the original environment, because let bindings are not visable outside the let.
         pure (env1, TvLet pos lastType style bindings2' body2')
+
+    typeCheckSequentialLet :: [(TypeEnv, Pos, Text, TypedLispVal)] -> ((Pos, Text), (Pos, R.ResolvedLispVal)) -> StateT TcState (Except TypeError) [(TypeEnv, Pos, Text, TypedLispVal)]
+    typeCheckSequentialLet [] ((npos, name), (_vpos, val1)) = do
+        (env2, val2) <- typeCheckVal' env1 val1
+        pure ((env2, npos, name, val2) : [])
+    typeCheckSequentialLet xs@((env, _pos, _text, _val) : _xs) ((npos, name), (_vpos, val1)) = do
+        (env2, val2) <- typeCheckVal' env val1
+        pure ((env2, npos, name, val2) : xs)
 
     -- (name value)
     -- Type check a single let binding.
